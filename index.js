@@ -11,13 +11,14 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(75, w / h, 0.1, 1000);
 camera.position.x = 5;
+camera.position.y = 2;
 
 // make canvas transparent
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(w, h);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.6;
+renderer.toneMappingExposure = 0.4;
 
 // ensure correct color/output encoding and physically correct lights
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -111,12 +112,8 @@ pivot.rotation.y = -0.7 * Math.PI / 2; // 270deg
 
 // bounce setup: 180° total (min = 270° - 180° = 90°, max = 270°)
 const clock = new THREE.Clock();
-const rotationSpeed = 0.3; // radians per second (~0.005 per frame at 60fps)
-const startAngle = pivot.rotation.y; // 270deg
-const fullRange = 0.5 * Math.PI; // 180° in radians
-const minAngle = startAngle - fullRange; // 90deg
-const maxAngle = startAngle; // 270deg
-let rotationDirection = -1; // start moving away from 270° in the same direction as before
+const rotationSpeed = 0.2; // radians per second, controls spin speed
+const spinDirection = 1; // 1 = left-to-right (positive Y rotation)
 
 // update controls target to the pivot center
 ctrls.target.set(0, 0, 0);
@@ -142,10 +139,10 @@ canvas.addEventListener('pointerout', () => { isRotating = true; }, { passive: t
 canvas.addEventListener('pointerleave', () => { isRotating = true; }, { passive: true });
 
 
-const hemiLight = new THREE.HemisphereLight(0xffffff, 0x666666, 2);
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x666666, 0.9);
 scene.add(hemiLight);
 // add ambient fill light (no directional light)
-const ambient = new THREE.AmbientLight(0xffffff, 2);
+const ambient = new THREE.AmbientLight(0xffffff, 0.5);
 scene.add(ambient);
 
 
@@ -153,17 +150,14 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = clock.getDelta();
 
-  // bounce between minAngle and maxAngle when allowed
+  // continuous left-to-right spin when allowed
   if (isRotating) {
-    pivot.rotation.y += rotationDirection * rotationSpeed * delta;
+    pivot.rotation.y += spinDirection * rotationSpeed * delta;
 
-    if (pivot.rotation.y <= minAngle) {
-      pivot.rotation.y = minAngle;
-      rotationDirection = 1;
-    } else if (pivot.rotation.y >= maxAngle) {
-      pivot.rotation.y = maxAngle;
-      rotationDirection = -1;
-    }
+    // wrap angle to avoid unbounded growth
+    const twoPi = Math.PI * 2;
+    if (pivot.rotation.y > twoPi) pivot.rotation.y -= twoPi;
+    if (pivot.rotation.y < -twoPi) pivot.rotation.y += twoPi;
   }
 
   // update controls (damping) before render
